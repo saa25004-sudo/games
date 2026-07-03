@@ -1,0 +1,137 @@
+color: inherit;
+            cursor: pointer;
+            border-radius: 30px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.1);
+            transition: all 0.2s ease;
+        }
+
+        #start-screen .btn { color: #00f0ff; }
+        #gameover-screen .btn { color: #ff0055; }
+        #clear-screen .btn { color: #39ff14; }
+
+        .btn:active {
+            transform: scale(0.95);
+            background: currentColor;
+            color: #0d1117;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 0.9; }
+            100% { transform: scale(1.05); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>NEON BLOCK BREAKER</h1>
+
+    <div id="game-container">
+        <canvas id="gameCanvas" width="400" height="500"></canvas>
+
+        <div id="start-screen" class="overlay">
+            <h2>READY?</h2>
+            <p>画面をスワイプまたはマウスを動かして<br>パドルを操作してください</p>
+            <button class="btn" onclick="startGame()">START</button>
+        </div>
+
+        <div id="gameover-screen" class="overlay hidden">
+            <h2>GAME OVER</h2>
+            <p>スコア: <span id="gameover-score">0</span></p>
+            <button class="btn" onclick="resetGame()">TRY AGAIN</button>
+        </div>
+
+        <div id="clear-screen" class="overlay hidden">
+            <h2>STAGE CLEAR!</h2>
+            <p>見事すべてのブロックを破壊した！</p>
+            <button class="btn" onclick="resetGame()">PLAY AGAIN</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // --- ゲーム状態管理 ---
+        let isPlaying = false;
+        let score = 0;
+        let lives = 3;
+
+        // --- ボール設定 ---
+        const ball = {
+            x: 0,
+            y: 0,
+            radius: 8,
+            dx: 4,
+            dy: -4,
+            baseSpeed: 5,
+            color: '#00f0ff'
+        };
+
+        // --- パドル設定 ---
+        const paddle = {
+            width: 80,
+            height: 12,
+            x: 0,
+            y: 0,
+            color: '#39ff14'
+        };
+        paddle.y = canvas.height - paddle.height - 20;
+
+        // --- ブロック設定 ---
+        const blockConfig = {
+            rowCount: 5,
+            columnCount: 6,
+            width: 54,
+            height: 18,
+            padding: 8,
+            offsetTop: 50,
+            offsetLeft: 18
+        };
+        // 各行の色（ネオンカラー）
+        const rowColors = ['#ff0055', '#ff9900', '#ffea00', '#39ff14', '#00f0ff'];
+        let blocks = [];
+
+        // --- 初期化 ---
+        function initBlocks() {
+            blocks = [];
+            for (let c = 0; c < blockConfig.columnCount; c++) {
+                blocks[c] = [];
+                for (let r = 0; r < blockConfig.rowCount; r++) {
+                    blocks[c][r] = { x: 0, y: 0, status: 1, color: rowColors[r] };
+                }
+            }
+        }
+
+        function resetBallAndPaddle() {
+            paddle.x = (canvas.width - paddle.width) / 2;
+            ball.x = canvas.width / 2;
+            ball.y = paddle.y - ball.radius - 5;
+            
+            // 初速と角度をランダムに少し傾ける
+            const angle = (Math.random() * 0.4 + 0.3) * Math.PI; // 30度〜50度
+            ball.dx = ball.baseSpeed * Math.cos(angle) * (Math.random() > 0.5 ? 1 : -1);
+            ball.dy = -ball.baseSpeed * Math.sin(angle);
+        }
+
+        // --- コントローラー（マウス＆タッチ） ---
+        function movePaddle(clientX) {
+            const rect = canvas.getBoundingClientRect();
+            // キャンバス内の相対座標を計算
+            const relativeX = (clientX - rect.left) * (canvas.width / rect.width);
+            paddle.x = relativeX - paddle.width / 2;
+            
+            // 画面外はみ出し防止
+            if (paddle.x < 0) paddle.x = 0;
+            if (paddle.x + paddle.width > canvas.width) paddle.x = canvas.width - paddle.width;
+        }
+
+        // マウス移動
+        window.addEventListener('mousemove', (e) => {
+            if (!isPlaying) return;
+            movePaddle(e.clientX);
+        });
+
+        // タッチ移動（スマホ対応）
+        window.addEventListener('touchmove',
